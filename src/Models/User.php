@@ -64,6 +64,29 @@ class User extends Authenticatable
         return $this->hasMany(SupplierCourierAccount::class, 'supplier_id');
     }
 
+    public function courierAssignment(): HasOne
+    {
+        return $this->hasOne(CourierUserAssignment::class, 'user_id');
+    }
+
+    public function isCourierUser(): bool
+    {
+        $this->loadMissing('role');
+
+        return $this->role !== null
+            && ! $this->role->trashed()
+            && $this->role->slug === 'courier';
+    }
+
+    public function assignedCourierServiceId(): ?int
+    {
+        $this->loadMissing('courierAssignment');
+
+        return $this->courierAssignment?->courier_service_id !== null
+            ? (int) $this->courierAssignment->courier_service_id
+            : null;
+    }
+
     public function isMasterReseller(): bool
     {
         return (bool) $this->is_master_reseller;

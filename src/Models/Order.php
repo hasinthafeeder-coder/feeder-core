@@ -300,6 +300,11 @@ class Order extends Model
         return $this->hasOne(Shipment::class);
     }
 
+    public function courierTickets(): HasMany
+    {
+        return $this->hasMany(CourierTicket::class, 'order_id');
+    }
+
     public function fulfillment(): HasOne
     {
         return $this->hasOne(OrderFulfillment::class);

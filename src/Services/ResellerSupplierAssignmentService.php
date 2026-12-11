@@ -2,6 +2,7 @@
 
 namespace Feeder\Core\Services;
 
+use Feeder\Core\Enums\CompanyClassification;
 use Feeder\Core\Enums\CompanyStatus;
 use Feeder\Core\Enums\PortalCode;
 use Feeder\Core\Enums\UserStatus;
@@ -38,13 +39,17 @@ class ResellerSupplierAssignmentService
     /**
      * Active supplier owners that are not already assigned to this reseller.
      *
+     * When $classification is provided, only suppliers with that company
+     * classification are returned. Callers that omit it keep the prior
+     * eligibility behaviour (used by internal tooling).
+     *
      * @return Collection<int, User>
      */
-    public function listAssignableSuppliers(User $reseller): Collection
+    public function listAssignableSuppliers(User $reseller, ?CompanyClassification $classification = null): Collection
     {
         $allowedMarketIds = $this->resellerAllowedMarketIds($reseller);
 
-        return $this->eligibleSupplierQuery()
+        return $this->eligibleSupplierQuery($classification)
             ->whereNotIn('id', $this->assignedSupplierIdQuery($reseller))
             ->when(
                 $allowedMarketIds !== [],
@@ -61,10 +66,18 @@ class ResellerSupplierAssignmentService
     /**
      * Assign one eligible supplier, or every remaining eligible supplier.
      *
+     * When $classification is provided, new assignments are restricted to
+     * suppliers with that company classification. Omitting it preserves the
+     * prior behaviour for internal callers (seeders, load-test harnesses).
+     *
      * @return int Number of assignments created
      */
-    public function assign(User $reseller, string $supplierKey, ?User $assignedBy = null): int
-    {
+    public function assign(
+        User $reseller,
+        string $supplierKey,
+        ?User $assignedBy = null,
+        ?CompanyClassification $classification = null,
+    ): int {
         $supplierKey = trim($supplierKey);
 
         if ($supplierKey === '') {
@@ -74,10 +87,10 @@ class ResellerSupplierAssignmentService
         }
 
         if ($supplierKey === self::SELECT_ALL) {
-            return $this->assignAll($reseller, $assignedBy);
+            return $this->assignAll($reseller, $assignedBy, $classification);
         }
 
-        $this->assignOne($reseller, $supplierKey, $assignedBy);
+        $this->assignOne($reseller, $supplierKey, $assignedBy, $classification);
 
         return 1;
     }
@@ -116,9 +129,13 @@ class ResellerSupplierAssignmentService
             ->exists();
     }
 
-    protected function assignOne(User $reseller, string $supplierUuid, ?User $assignedBy): ResellerSupplierAssignment
-    {
-        $supplier = $this->eligibleSupplierQuery()
+    protected function assignOne(
+        User $reseller,
+        string $supplierUuid,
+        ?User $assignedBy,
+        ?CompanyClassification $classification = null,
+    ): ResellerSupplierAssignment {
+        $supplier = $this->eligibleSupplierQuery($classification)
             ->where('uuid', $supplierUuid)
             ->first();
 
@@ -135,6 +152,7 @@ class ResellerSupplierAssignmentService
         }
 
         $this->assertSupplierMarketAccess($reseller, $supplier);
+        $this->assertSupplierClassification($supplier, $classification);
 
         try {
             return ResellerSupplierAssignment::query()->create([
@@ -149,9 +167,12 @@ class ResellerSupplierAssignmentService
         }
     }
 
-    protected function assignAll(User $reseller, ?User $assignedBy): int
-    {
-        $suppliers = $this->listAssignableSuppliers($reseller)
+    protected function assignAll(
+        User $reseller,
+        ?User $assignedBy,
+        ?CompanyClassification $classification = null,
+    ): int {
+        $suppliers = $this->listAssignableSuppliers($reseller, $classification)
             ->reject(fn (User $supplier) => $supplier->id === $reseller->id);
 
         if ($suppliers->isEmpty()) {
@@ -207,16 +228,20 @@ class ResellerSupplierAssignmentService
             ->all();
     }
 
-    protected function eligibleSupplierQuery(): Builder
+    protected function eligibleSupplierQuery(?CompanyClassification $classification = null): Builder
     {
         return User::query()
             ->where('user_type', UserType::OWNER->value)
             ->where('status', UserStatus::ACTIVE->value)
-            ->whereHas('company', function (Builder $query) {
+            ->whereHas('company', function (Builder $query) use ($classification) {
                 $query->where('status', CompanyStatus::ACTIVE->value)
                     ->whereHas('portal', function (Builder $portalQuery) {
                         $portalQuery->where('code', PortalCode::SUPPLIER->value);
                     });
+
+                if ($classification !== null) {
+                    $query->where('company_classification', $classification->value);
+                }
             });
     }
 
@@ -241,6 +266,26 @@ class ResellerSupplierAssignmentService
         if (! $this->marketAccessService->hasMarketAccess($resellerCompany, (int) $supplierCompany->operation_market_id)) {
             throw ValidationException::withMessages([
                 'supplier' => 'This supplier cannot be assigned because the reseller does not have access to the supplier operation market.',
+            ]);
+        }
+    }
+
+    protected function assertSupplierClassification(User $supplier, ?CompanyClassification $classification): void
+    {
+        if ($classification === null) {
+            return;
+        }
+
+        $supplier->loadMissing('company');
+        $supplierClassification = $supplier->company?->company_classification;
+
+        $matches = $supplierClassification instanceof CompanyClassification
+            ? $supplierClassification === $classification
+            : (string) $supplierClassification === $classification->value;
+
+        if (! $matches) {
+            throw ValidationException::withMessages([
+                'company_classification' => 'The selected supplier does not match the chosen classification.',
             ]);
         }
     }

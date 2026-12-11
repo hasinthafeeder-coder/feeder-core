@@ -11,8 +11,12 @@ use Feeder\Core\Console\Commands\ProcessDailyFinancialNotificationSummariesComma
 use Feeder\Core\Console\Commands\ProcessDailyResellerSettlementBatchesCommand;
 use Feeder\Core\Console\Commands\ProcessDailySupplierSettlementBatchesCommand;
 use Feeder\Core\Console\Commands\ProcessMeetingRemindersCommand;
+use Feeder\Core\Console\Commands\ProcessMonthlyOrderTargetEvaluationCommand;
 use Feeder\Core\Console\Commands\SyncCourierLocationsCommand;
 use Feeder\Core\Contracts\PermissionServiceInterface;
+use Feeder\Core\Contracts\Sms\SmsGatewayInterface;
+use Feeder\Core\Services\Otp\RegistrationOtpChallengeService;
+use Feeder\Core\Services\Sms\Ipromo\IpromoSmsGateway;
 use Feeder\Core\Enums\PortalCode;
 use Feeder\Core\Services\CountryRegistrationRuleService;
 use Feeder\Core\Services\Courier\CourierBookingAdapterResolver;
@@ -95,12 +99,26 @@ use Feeder\Core\Services\Meeting\MeetingExcuseService;
 use Feeder\Core\Services\Meeting\MeetingManagementService;
 use Feeder\Core\Services\Meeting\MeetingNotificationService;
 use Feeder\Core\Services\Meeting\MeetingReminderService;
+use Feeder\Core\Services\Bank\SriLankaBankBranchCatalog;
+use Feeder\Core\Services\Storefront\StorefrontProductLinkService;
+use Feeder\Core\Services\Supplier\SupplierRegistrationInvitationService;
 use Feeder\Core\Services\Notification\NotificationInboxService;
 use Feeder\Core\Services\Notification\NotificationPublicationService;
 use Feeder\Core\Services\Notification\ResellerProductNotificationRecipientResolver;
 use Feeder\Core\Services\Notification\ResellerUserNotificationRecipientResolver;
 use Feeder\Core\Services\Notification\SupplierAssignedResellerRecipientResolver;
 use Feeder\Core\Services\Notification\SupplierNotificationRecipientResolver;
+use Feeder\Core\Services\Integration\IntegrationAuditLogger;
+use Feeder\Core\Services\Integration\IntegrationClientService;
+use Feeder\Core\Services\Integration\IntegrationGrantAuthenticator;
+use Feeder\Core\Services\Integration\IntegrationNonceService;
+use Feeder\Core\Services\Integration\IntegrationServiceAuthenticator;
+use Feeder\Core\Services\Integration\SelloraCatalogPresenter;
+use Feeder\Core\Services\Integration\SelloraCatalogService;
+use Feeder\Core\Services\Integration\SelloraCompanyPresenter;
+use Feeder\Core\Services\Integration\SelloraEligibilityService;
+use Feeder\Core\Services\Integration\SelloraGrantAuthorization;
+use Feeder\Core\Services\Integration\SelloraGrantService;
 use Feeder\Core\Support\CredentialsEncrypter;
 use Feeder\Core\Support\MoneyNormalizer;
 use Illuminate\Support\Facades\Gate;
@@ -117,7 +135,13 @@ class FeederCoreServiceProvider extends ServiceProvider
             PermissionService::class
         );
 
+        $this->app->singleton(SmsGatewayInterface::class, IpromoSmsGateway::class);
+        $this->app->singleton(IpromoSmsGateway::class);
+        $this->app->singleton(RegistrationOtpChallengeService::class);
+
         $this->app->singleton(CountryRegistrationRuleService::class);
+        $this->app->singleton(SriLankaBankBranchCatalog::class);
+        $this->app->singleton(SupplierRegistrationInvitationService::class);
         $this->app->singleton(CourierBookingAdapterResolver::class);
         $this->app->singleton(CourierCredentialSchemaRegistry::class);
         $this->app->singleton(CourierConnectionTesterResolver::class);
@@ -163,6 +187,18 @@ class FeederCoreServiceProvider extends ServiceProvider
         $this->app->singleton(MeetingExcuseService::class);
         $this->app->singleton(MeetingAttendanceReportService::class);
         $this->app->singleton(MeetingReminderService::class);
+        $this->app->singleton(StorefrontProductLinkService::class);
+        $this->app->singleton(IntegrationAuditLogger::class);
+        $this->app->singleton(IntegrationNonceService::class);
+        $this->app->singleton(IntegrationClientService::class);
+        $this->app->singleton(IntegrationServiceAuthenticator::class);
+        $this->app->singleton(IntegrationGrantAuthenticator::class);
+        $this->app->singleton(SelloraGrantAuthorization::class);
+        $this->app->singleton(SelloraGrantService::class);
+        $this->app->singleton(SelloraEligibilityService::class);
+        $this->app->singleton(SelloraCompanyPresenter::class);
+        $this->app->singleton(SelloraCatalogPresenter::class);
+        $this->app->singleton(SelloraCatalogService::class);
         $this->app->singleton(CourierReceiptSpreadsheetReader::class);
         $this->app->singleton(FeederCourierPaymentTemplateParser::class);
         $this->app->singleton(RoyalExpressInvoiceParser::class);
@@ -223,6 +259,7 @@ class FeederCoreServiceProvider extends ServiceProvider
                 ProcessDailyResellerSettlementBatchesCommand::class,
                 ProcessDailyFinancialNotificationSummariesCommand::class,
                 ProcessMeetingRemindersCommand::class,
+                ProcessMonthlyOrderTargetEvaluationCommand::class,
             ]);
         }
 

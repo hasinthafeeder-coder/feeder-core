@@ -2,7 +2,9 @@
 
 namespace Feeder\Core\Authorization\Menu;
 
+use Feeder\Core\Enums\CourierTicketStatus;
 use Feeder\Core\Enums\ProductApprovalStatus;
+use Feeder\Core\Models\CourierTicket;
 use Feeder\Core\Models\Product;
 
 class AdminMenu
@@ -19,11 +21,56 @@ class AdminMenu
                         ->route('dashboard')
                         ->permission('dashboard.view')
                 )
+        );
+
+        $menu->addSection(
+            MenuSection::make('OVERVIEW')
                 ->addItem(
                     MenuItem::make('Financial Overview')
                         ->icon('monitoring')
                         ->route('finance.overview')
                         ->permission('finance.overview.view')
+                )
+                ->addItem(
+                    MenuItem::make('Team Structure Overview')
+                        ->icon('groups')
+                        ->route('team.structure')
+                        ->permission('team.structure.view')
+                )
+        );
+
+        $menu->addSection(
+            MenuSection::make('PRODUCTS')
+                ->addItem(
+                    MenuItem::make('Product Management')
+                        ->icon('inventory_2')
+                        ->permission('products.view')
+                        ->children([
+                            MenuItem::make('Manage Products')
+                                ->route('products.index')
+                                ->permission('products.view'),
+
+                            MenuItem::make('Product Approvals')
+                                ->route('products.approvals.index')
+                                ->permission('products.review')
+                                ->badge(function () {
+                                    return Product::query()
+                                        ->where('approval_status', ProductApprovalStatus::PENDING_REVIEW)
+                                        ->count();
+                                }),
+                        ])
+                )
+                ->addItem(
+                    MenuItem::make('Product Categories')
+                        ->icon('category')
+                        ->route('product-categories.index')
+                        ->permission('product_categories.view')
+                )
+                ->addItem(
+                    MenuItem::make('Stock')
+                        ->icon('warehouse')
+                        ->route('stock.index')
+                        ->permission('stock.view')
                 )
         );
 
@@ -38,28 +85,37 @@ class AdminMenu
                                 ->route('orders.index')
                                 ->permission('orders.view'),
 
-                            MenuItem::make('Customer CRIB')
-                                ->route('crib.index')
-                                ->permission('customers.crib.view'),
-
                             MenuItem::make('Review Bank Transfers')
                                 ->route('orders.payment-reviews.index')
                                 ->permission('orders.payment.review'),
                         ])
                 )
                 ->addItem(
-                    MenuItem::make('Status Update')
-                        ->icon('published_with_changes')
-                        ->permission('orders.status.update')
-                        ->children([
-                            MenuItem::make('Bulk Delivery Update')
-                                ->route('orders.bulk-delivery-update')
-                                ->permission('orders.bulk-delivery-update'),
+                    MenuItem::make('Courier Tickets')
+                        ->icon('support_agent')
+                        ->route('courier-tickets.index')
+                        ->visible(fn ($user): bool => $user !== null
+                            && ($user->hasPermission('courier_tickets.view') || $user->hasPermission('courier_tickets.admin.view')))
+                        ->badge(function ($user) {
+                            if ($user === null) {
+                                return null;
+                            }
 
-                            MenuItem::make('Bulk Remind Orders Update')
-                                ->route('orders.bulk-remind-update')
-                                ->permission('orders.bulk-remind-update'),
-                        ])
+                            $query = CourierTicket::query()->active();
+                            if ($user->isCourierUser()) {
+                                $serviceId = $user->assignedCourierServiceId();
+                                if ($serviceId === null) {
+                                    return null;
+                                }
+                                $query->forCourierService($serviceId);
+                            } elseif (! $user->hasPermission('courier_tickets.admin.view')) {
+                                return null;
+                            }
+
+                            $count = $query->count();
+
+                            return $count > 0 ? $count : null;
+                        })
                 )
         );
 
@@ -88,12 +144,6 @@ class AdminMenu
                             MenuItem::make('Supplier Payments')
                                 ->route('settlements.suppliers.payments')
                                 ->permission('settlements.suppliers.view'),
-
-                            MenuItem::make('Daily Generation')
-                                ->route('settlements.suppliers.daily-generation')
-                                ->permission('settlements.suppliers.generate')
-                                ->visible(fn ($user): bool => $user->hasPermission('settlements.suppliers.view')
-                                    && $user->hasPermission('settlements.suppliers.generate')),
                         ])
                 )
                 ->addItem(
@@ -113,12 +163,6 @@ class AdminMenu
                             MenuItem::make('Minus Report')
                                 ->route('settlements.resellers.minus-report')
                                 ->permission('settlements.resellers.payments.view'),
-
-                            MenuItem::make('Daily Generation')
-                                ->route('settlements.resellers.daily-generation')
-                                ->permission('settlements.resellers.generate')
-                                ->visible(fn ($user): bool => $user->hasPermission('settlements.resellers.view')
-                                    && $user->hasPermission('settlements.resellers.generate')),
                         ])
                 )
                 ->addItem(
@@ -127,7 +171,7 @@ class AdminMenu
                         ->route('settlements.introducer-bonus.batches')
                         ->permission('settlements.introducer_bonus.view')
                         ->children([
-                            MenuItem::make('Bonus Generation')
+                            MenuItem::make('Bonus Generations')
                                 ->route('settlements.introducer-bonus.monthly-generation')
                                 ->permission('settlements.introducer_bonus.generate')
                                 ->visible(fn ($user): bool => $user->hasPermission('settlements.introducer_bonus.view')
@@ -141,109 +185,18 @@ class AdminMenu
         );
 
         $menu->addSection(
-            MenuSection::make('PAYOUTS')
+            MenuSection::make('ANNOUNCEMENTS')
                 ->addItem(
-                    MenuItem::make('Generate Payouts')
-                        ->icon('account_balance_wallet')
-                        ->permission('payouts.generate')
-                        ->children([
-                            MenuItem::make('Company Bonus Payouts')
-                                ->route('payouts.company-bonus')
-                                ->permission('payouts.company-bonus'),
-                        ])
+                    MenuItem::make('Notifications')
+                        ->icon('notifications')
+                        ->route('notifications.index')
+                        ->permission('notifications.view')
                 )
                 ->addItem(
-                    MenuItem::make('Payout Invoice')
-                        ->icon('receipt_long')
-                        ->permission('payouts.invoice.view')
-                        ->children([
-                            MenuItem::make('Reseller Invoice')
-                                ->route('payouts.invoices.resellers')
-                                ->permission('payouts.invoice.resellers'),
-
-                            MenuItem::make('Supplier Invoice')
-                                ->route('payouts.invoices.suppliers')
-                                ->permission('payouts.invoice.suppliers'),
-
-                            MenuItem::make('Company Bonus Invoice')
-                                ->route('payouts.invoices.company-bonus')
-                                ->permission('payouts.invoice.company-bonus'),
-                        ])
-                )
-        );
-
-        $menu->addSection(
-            MenuSection::make('PRODUCTS')
-                ->addItem(
-                    MenuItem::make('Product Management')
-                        ->icon('inventory_2')
-                        ->permission('products.view')
-                        ->children([
-                            MenuItem::make('Manage Products')
-                                ->route('products.index')
-                                ->permission('products.view'),
-
-                            MenuItem::make('Product Approvals')
-                                ->route('products.approvals.index')
-                                ->permission('products.review')
-                                ->badge(function () {
-                                    return Product::query()
-                                        ->where('approval_status', ProductApprovalStatus::PENDING_REVIEW)
-                                        ->count();
-                                }),
-
-                            MenuItem::make('Barcode Test Sheet')
-                                ->route('products.barcode-test-sheet')
-                                ->permission('products.view'),
-
-                            MenuItem::make('Product Categories')
-                                ->route('product-categories.index')
-                                ->permission('product_categories.view'),
-
-                            MenuItem::make('Stock')
-                                ->route('stock.index')
-                                ->permission('stock.view'),
-                        ])
-                )
-        );
-
-        $menu->addSection(
-            MenuSection::make('CREATE')
-                ->addItem(
-                    MenuItem::make('Create Options')
-                        ->icon('add_circle')
-                        ->permission('create.options')
-                        ->children([
-                            MenuItem::make('Create Delivery Services')
-                                ->route('delivery-services.create')
-                                ->permission('delivery-services.create'),
-
-                            MenuItem::make('Create Note')
-                                ->route('notes.create')
-                                ->permission('notes.create'),
-
-                            MenuItem::make('Create Ban Customer')
-                                ->route('customers.ban.create')
-                                ->permission('customers.ban.create'),
-                        ])
-                )
-                ->addItem(
-                    MenuItem::make('Create Profiles')
-                        ->icon('person_add')
-                        ->permission('profiles.create')
-                        ->children([
-                            MenuItem::make('Create Company Profile')
-                                ->route('companies.create')
-                                ->permission('companies.create'),
-
-                            MenuItem::make('Create Reseller Profile')
-                                ->route('resellers.create')
-                                ->permission('resellers.create'),
-
-                            MenuItem::make('Create Supplier Profile')
-                                ->route('suppliers.create')
-                                ->permission('suppliers.create'),
-                        ])
+                    MenuItem::make('Reseller Meetings')
+                        ->icon('event')
+                        ->route('meetings.index')
+                        ->permission('meetings.view')
                 )
         );
 
@@ -254,49 +207,33 @@ class AdminMenu
                         ->icon('manage_accounts')
                         ->permission('profiles.manage')
                         ->children([
-                            MenuItem::make('Reseller Profile Manage')
-                                ->route('resellers.index')
-                                ->permission('resellers.view'),
-
                             MenuItem::make('Supplier Profile Manage')
                                 ->route('suppliers.index')
                                 ->permission('suppliers.view'),
 
-                            MenuItem::make('Feeder Profile Manage')
-                                ->route('feeder-profiles.index')
-                                ->permission('feeder-profiles.view'),
-                        ])
-                )
-        );
-
-        $menu->addSection(
-            MenuSection::make('OVERVIEW')
-                ->addItem(
-                    MenuItem::make('Orders Overview')
-                        ->icon('insights')
-                        ->permission('orders.overview')
-                        ->children([
-                            MenuItem::make('Supplier Orders Overview')
-                                ->route('orders.overview.suppliers')
-                                ->permission('orders.overview.suppliers'),
-
-                            MenuItem::make('Reseller Orders Overview')
-                                ->route('orders.overview.resellers')
-                                ->permission('orders.overview.resellers'),
+                            MenuItem::make('Reseller Profile Manage')
+                                ->route('resellers.index')
+                                ->permission('resellers.view'),
                         ])
                 )
                 ->addItem(
-                    MenuItem::make('Team Structure Overview')
-                        ->icon('groups')
-                        ->route('team.structure')
-                        ->permission('team.structure.view')
+                    MenuItem::make('Employees')
+                        ->icon('badge')
+                        ->route('ui.employees.index')
+                        ->permission('employees.view')
+                )
+                ->addItem(
+                    MenuItem::make('Courier Management')
+                        ->icon('local_shipping')
+                        ->route('ui.courier-users.index')
+                        ->permission('courier_users.view')
                 )
         );
 
         $menu->addSection(
             MenuSection::make('REPORTS')
                 ->addItem(
-                    MenuItem::make('Reports & Analytics')
+                    MenuItem::make('Report & Analytics')
                         ->icon('bar_chart')
                         ->permission('reports.view')
                         ->children([
@@ -326,40 +263,6 @@ class AdminMenu
                         ->icon('account_balance')
                         ->route('settings.financial')
                         ->permission('settings.view')
-                )
-                ->addItem(
-                    MenuItem::make('Expenses')
-                        ->icon('receipt_long')
-                        ->route('expenses.index')
-                        ->permission('expenses.view')
-                )
-                ->addItem(
-                    MenuItem::make('Notifications')
-                        ->icon('notifications')
-                        ->route('notifications.index')
-                        ->permission('notifications.view')
-                )
-                ->addItem(
-                    MenuItem::make('Reseller Meetings')
-                        ->icon('event')
-                        ->route('meetings.index')
-                        ->permission('meetings.view')
-                )
-        );
-
-        $menu->addSection(
-            MenuSection::make('TAX & VAT')
-                ->addItem(
-                    MenuItem::make('TAX')
-                        ->icon('gavel')
-                        ->route('tax.index')
-                        ->permission('tax.view')
-                )
-                ->addItem(
-                    MenuItem::make('VAT')
-                        ->icon('request_quote')
-                        ->route('vat.index')
-                        ->permission('vat.view')
                 )
         );
 

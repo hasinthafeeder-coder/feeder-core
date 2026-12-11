@@ -19,12 +19,6 @@ class SupplierMenu
                         ->route('dashboard')
                         ->permission('dashboard.view')
                 )
-                ->addItem(
-                    MenuItem::make('Financial Overview')
-                        ->icon('monitoring')
-                        ->route('finance.overview')
-                        ->permission('dashboard.view')
-                )
         );
 
         $menu->addSection(
@@ -34,39 +28,14 @@ class SupplierMenu
                         ->icon('inventory_2')
                         ->permission('products.view')
                         ->children([
-                            MenuItem::make('All Products')
-                                ->route('products.index')
-                                ->permission('products.view'),
-
                             MenuItem::make('Create Product')
                                 ->route('products.create')
                                 ->permission('products.create'),
+
+                            MenuItem::make('All Products')
+                                ->route('products.index')
+                                ->permission('products.view'),
                         ])
-                )
-                ->addItem(
-                    MenuItem::make('Notification Inbox')
-                        ->icon('notifications')
-                        ->route('notifications.inbox.index')
-                        ->permission('notifications.view')
-                        ->badge(function ($user) {
-                            if ($user === null || (int) $user->company_id <= 0) {
-                                return null;
-                            }
-
-                            try {
-                                $count = app(NotificationInboxService::class)->unreadCountFor($user);
-                            } catch (ValidationException) {
-                                return null;
-                            }
-
-                            return $count > 0 ? $count : null;
-                        })
-                )
-                ->addItem(
-                    MenuItem::make('Product Notifications')
-                        ->icon('campaign')
-                        ->route('notifications.index')
-                        ->permission('notifications.view')
                 )
         );
 
@@ -99,14 +68,16 @@ class SupplierMenu
                 ->addItem(
                     MenuItem::make('Completed Orders')
                         ->icon('task_alt')
-                        ->route('orders.ui.completed')
                         ->permission('orders.view')
-                )
-                ->addItem(
-                    MenuItem::make('Archived Orders')
-                        ->icon('inventory_2')
-                        ->route('orders.ui.archived')
-                        ->permission('orders.view')
+                        ->children([
+                            MenuItem::make('Completed Orders')
+                                ->route('orders.ui.completed')
+                                ->permission('orders.view'),
+
+                            MenuItem::make('Archived Orders')
+                                ->route('orders.ui.archived')
+                                ->permission('orders.view'),
+                        ])
                 )
                 ->addItem(
                     MenuItem::make('Dispatch Summary')
@@ -119,17 +90,17 @@ class SupplierMenu
         $menu->addSection(
             MenuSection::make('INVENTORY')
                 ->addItem(
-                    MenuItem::make('GRNs')
+                    MenuItem::make('GRN')
                         ->icon('inventory')
                         ->permission('grns.view')
                         ->children([
-                            MenuItem::make('All GRNs')
-                                ->route('grns.index')
-                                ->permission('grns.view'),
-
                             MenuItem::make('Create GRN')
                                 ->route('grns.create')
                                 ->permission('grns.create'),
+
+                            MenuItem::make('All GRNs')
+                                ->route('grns.index')
+                                ->permission('grns.view'),
                         ])
                 )
                 ->addItem(
@@ -137,6 +108,51 @@ class SupplierMenu
                         ->icon('warehouse')
                         ->route('stock.index')
                         ->permission('stock.view')
+                )
+        );
+
+        $menu->addSection(
+            MenuSection::make('OVERVIEW')
+                ->addItem(
+                    MenuItem::make('Financial Overview')
+                        ->icon('monitoring')
+                        ->route('finance.overview')
+                        ->permission('finance.overview.view')
+                )
+                ->addItem(
+                    MenuItem::make('Employees')
+                        ->icon('badge')
+                        ->route('ui.employees.index')
+                        ->permission('employees.view')
+                )
+        );
+
+        $menu->addSection(
+            MenuSection::make('NOTIFICATIONS')
+                ->addItem(
+                    MenuItem::make('Notification Inbox')
+                        ->icon('notifications')
+                        ->route('notifications.inbox.index')
+                        ->permission('notifications.view')
+                        ->badge(function ($user) {
+                            if ($user === null || (int) $user->company_id <= 0) {
+                                return null;
+                            }
+
+                            try {
+                                $count = app(NotificationInboxService::class)->unreadCountFor($user);
+                            } catch (ValidationException) {
+                                return null;
+                            }
+
+                            return $count > 0 ? $count : null;
+                        })
+                )
+                ->addItem(
+                    MenuItem::make('Product Notifications')
+                        ->icon('campaign')
+                        ->route('notifications.index')
+                        ->permission('notifications.view')
                 )
         );
 

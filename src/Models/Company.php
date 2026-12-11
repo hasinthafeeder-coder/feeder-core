@@ -9,7 +9,9 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
+use Feeder\Core\Enums\CompanyClassification;
 use Feeder\Core\Enums\CompanyStatus;
+use Feeder\Core\Enums\CompanySuspensionReason;
 use Feeder\Core\Enums\PortalCode;
 use Feeder\Core\Enums\SupplierType;
 use Feeder\Core\Services\SupplierOperationMarketService;
@@ -115,9 +117,31 @@ class Company extends Model
     {
         return [
             'status' => CompanyStatus::class,
+            'suspension_reason' => CompanySuspensionReason::class,
             'supplier_type' => SupplierType::class,
+            'company_classification' => CompanyClassification::class,
             'is_active' => 'boolean',
             'approved_at' => 'datetime',
+            'suspended_at' => 'datetime',
         ];
+    }
+
+    public function suspendedByUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'suspended_by');
+    }
+
+    public function isSuspendedForMonthlyOrderTargetFine(): bool
+    {
+        $status = $this->status instanceof CompanyStatus
+            ? $this->status
+            : CompanyStatus::tryFrom((string) $this->status);
+
+        $reason = $this->suspension_reason instanceof CompanySuspensionReason
+            ? $this->suspension_reason
+            : CompanySuspensionReason::tryFrom((string) ($this->suspension_reason ?? ''));
+
+        return $status === CompanyStatus::SUSPENDED
+            && $reason === CompanySuspensionReason::MONTHLY_ORDER_TARGET_FINE;
     }
 }

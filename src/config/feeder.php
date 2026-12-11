@@ -8,6 +8,59 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Storefront public base URL
+    |--------------------------------------------------------------------------
+    |
+    | Used by the reseller portal when building copyable product referral links.
+    | Example: https://store.example.com (no trailing slash required).
+    | The storefront application continues to use its own APP_URL separately.
+    |
+    */
+    'storefront' => [
+        'public_url' => env('STOREFRONT_PUBLIC_URL'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Feeder ↔ Sellora Integration API
+    |--------------------------------------------------------------------------
+    |
+    | Isolated B2B surface under /api/integration/v1. Does not reuse file-server
+    | API keys or storefront tokens. environment_namespace prevents cross-env
+    | identity collisions when mapping companies.uuid externally.
+    |
+    */
+    'integration' => [
+        'environment_namespace' => env('FEEDER_INTEGRATION_ENV', ''),
+        'clock_skew_seconds' => (int) env('FEEDER_INTEGRATION_CLOCK_SKEW_SECONDS', 300),
+        'nonce_ttl_seconds' => (int) env('FEEDER_INTEGRATION_NONCE_TTL_SECONDS', 600),
+        'feature_disabled' => filter_var(
+            env('FEEDER_INTEGRATION_FEATURE_DISABLED', false),
+            FILTER_VALIDATE_BOOL
+        ),
+        'rate_limit_per_minute' => (int) env('FEEDER_INTEGRATION_RATE_LIMIT_PER_MINUTE', 120),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Supplier registration invitation
+    |--------------------------------------------------------------------------
+    |
+    | Fixed invitation URL for supplier onboarding. Independent of reseller
+    | referral codes and introducer bonus relationships.
+    | SUPPLIER_PORTAL_PUBLIC_URL: public base URL of the supplier portal
+    |   (example: https://supplier.example.com — trailing slash optional).
+    | SUPPLIER_REGISTRATION_INVITATION_CODE: shared secret query value.
+    | Change either value via environment configuration without code changes.
+    |
+    */
+    'supplier_registration' => [
+        'portal_public_url' => env('SUPPLIER_PORTAL_PUBLIC_URL'),
+        'invitation_code' => env('SUPPLIER_REGISTRATION_INVITATION_CODE'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Market commercial identifiers
     |--------------------------------------------------------------------------
     |
@@ -187,4 +240,45 @@ return [
     |
     */
     'fardar_cleanup_force_fail_after_cities' => false,
+
+    /*
+    |--------------------------------------------------------------------------
+    | iPromo SMS gateway (registration OTP)
+    |--------------------------------------------------------------------------
+    |
+    | Credentials stay in environment configuration only.
+    | status=SENDING with status_code=100 means accepted for processing,
+    | not proof of handset delivery.
+    |
+    */
+    'sms' => [
+        'ipromo' => [
+            'endpoint' => env('IPROMO_ENDPOINT', 'https://apiv2.ipromo.lk/post/send-sms/'),
+            'username' => env('IPROMO_USERNAME'),
+            'api_key' => env('IPROMO_API_KEY'),
+            'sender_id' => env('IPROMO_SENDER_ID', 'E'),
+            'country_code' => env('IPROMO_COUNTRY_CODE', '94'),
+            'message_class' => env('IPROMO_MESSAGE_CLASS', '1'),
+            'content_type' => env('IPROMO_CONTENT_TYPE', 'T'),
+            'delivery_report' => env('IPROMO_DELIVERY_REPORT', '0'),
+            'timeout_seconds' => (int) env('IPROMO_TIMEOUT_SECONDS', 15),
+            'otp_message_template' => env(
+                'IPROMO_OTP_MESSAGE_TEMPLATE',
+                'Your Feeder verification code is {otp}. It expires in 5 minutes.'
+            ),
+        ],
+        'otp' => [
+            'length' => 6,
+            'ttl_seconds' => 300,
+            'resend_cooldown_seconds' => 60,
+            'max_verify_attempts' => 5,
+            'verified_ttl_seconds' => 1800,
+            'send_max_attempts_per_phone' => 5,
+            'send_decay_seconds' => 3600,
+            'send_max_attempts_per_ip' => 10,
+            'verify_max_attempts_per_phone' => 15,
+            'verify_decay_seconds' => 3600,
+            'verify_max_attempts_per_ip' => 30,
+        ],
+    ],
 ];

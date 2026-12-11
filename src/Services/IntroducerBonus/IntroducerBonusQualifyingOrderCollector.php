@@ -44,12 +44,66 @@ class IntroducerBonusQualifyingOrderCollector
      */
     public function collect(Market $market, int $year, int $month, string $marketCurrencyCode): array
     {
+        return $this->collectScoped($market, $year, $month, $marketCurrencyCode, null);
+    }
+
+    /**
+     * Same eligibility rules as collect(), scoped to one reseller owner.
+     *
+     * @return list<array{
+     *     order_id: int,
+     *     order_number: string|null,
+     *     reseller_id: int,
+     *     business_date: string,
+     *     currency_code: string,
+     *     import_id: int,
+     *     import_row_id: int
+     * }>
+     */
+    public function collectForReseller(
+        Market $market,
+        int $year,
+        int $month,
+        string $marketCurrencyCode,
+        int $resellerId,
+    ): array {
+        if ($resellerId < 1) {
+            return [];
+        }
+
+        return $this->collectScoped($market, $year, $month, $marketCurrencyCode, $resellerId);
+    }
+
+    /**
+     * @return list<array{
+     *     order_id: int,
+     *     order_number: string|null,
+     *     reseller_id: int,
+     *     business_date: string,
+     *     currency_code: string,
+     *     import_id: int,
+     *     import_row_id: int
+     * }>
+     */
+    private function collectScoped(
+        Market $market,
+        int $year,
+        int $month,
+        string $marketCurrencyCode,
+        ?int $resellerId,
+    ): array {
         $marketCurrencyCode = strtoupper(trim($marketCurrencyCode));
 
-        $orders = Order::query()
+        $ordersQuery = Order::query()
             ->where('market_id', $market->id)
             ->where('status', OrderStatus::DELIVERED->value)
-            ->whereNotNull('reseller_id')
+            ->whereNotNull('reseller_id');
+
+        if ($resellerId !== null) {
+            $ordersQuery->where('reseller_id', $resellerId);
+        }
+
+        $orders = $ordersQuery
             ->get(['id', 'order_number', 'reseller_id', 'market_id', 'currency_id', 'currency_code_snapshot'])
             ->keyBy('id');
 

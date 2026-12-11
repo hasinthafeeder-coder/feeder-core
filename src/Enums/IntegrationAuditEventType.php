@@ -1,0 +1,17 @@
+<?php
+
+namespace Feeder\Core\Enums;
+
+enum IntegrationAuditEventType: string
+{
+    case CLIENT_CREATED = 'CLIENT_CREATED';
+    case CLIENT_SECRET_ROTATED = 'CLIENT_SECRET_ROTATED';
+    case CLIENT_DISABLED = 'CLIENT_DISABLED';
+    case GRANT_CREATED = 'GRANT_CREATED';
+    case GRANT_REVOKED = 'GRANT_REVOKED';
+    case GRANT_STATUS_READ = 'GRANT_STATUS_READ';
+    case COMPANY_READ = 'COMPANY_READ';
+    case ELIGIBILITY_READ = 'ELIGIBILITY_READ';
+    case CATALOG_READ = 'CATALOG_READ';
+    case READY_CHECKED = 'READY_CHECKED';
+}
