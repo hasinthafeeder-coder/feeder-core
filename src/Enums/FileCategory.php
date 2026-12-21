@@ -15,6 +15,7 @@ enum FileCategory: string
     case EXPENSE_DOCUMENT = 'EXPENSE_DOCUMENT';
     case NOTIFICATION_BANNER = 'NOTIFICATION_BANNER';
     case MEETING_BANNER = 'MEETING_BANNER';
+    case COURIER_TICKET_ATTACHMENT = 'COURIER_TICKET_ATTACHMENT';
 
     public function supportsThumbnail(): bool
     {

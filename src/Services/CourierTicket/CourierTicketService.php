@@ -58,7 +58,19 @@ class CourierTicketService
             $normalizedDescription = null;
         }
 
-        $ticket = DB::transaction(function () use ($reseller, $order, $shipment, $issueType, $normalizedDescription, $files): CourierTicket {
+        // Pre-generate uuid and upload to feeder-files before opening a DB transaction.
+        $ticketUuid = (string) Str::uuid();
+        $preparedAttachments = $this->attachments->uploadMany($ticketUuid, $reseller, 'RESELLER', $files);
+
+        $ticket = DB::transaction(function () use (
+            $reseller,
+            $order,
+            $shipment,
+            $issueType,
+            $normalizedDescription,
+            $ticketUuid,
+            $preparedAttachments,
+        ): CourierTicket {
             // Prevent duplicate active tickets for the same order and issue type
             $duplicateExists = CourierTicket::query()
                 ->where('order_id', $order->id)
@@ -75,6 +87,7 @@ class CourierTicketService
 
             $now = now();
             $ticket = CourierTicket::query()->create([
+                'uuid' => $ticketUuid,
                 'reference' => $this->generateUniqueReference(),
                 'order_id' => $order->id,
                 'shipment_id' => $shipment->id,
@@ -101,9 +114,7 @@ class CourierTicketService
                 'created_at' => $now,
             ]);
 
-            if ($files !== []) {
-                $this->attachments->storeMany($ticket, $reseller, 'RESELLER', $files);
-            }
+            $this->attachments->persistMany($ticket, $reseller, 'RESELLER', $preparedAttachments);
 
             return $ticket->fresh(['order', 'shipment', 'courier', 'courierService', 'initialAttachments']);
         });
@@ -189,7 +200,16 @@ class CourierTicketService
             ? CourierTicketCommentType::INVESTIGATION_UPDATE
             : CourierTicketCommentType::COMMENT;
 
-        $comment = DB::transaction(function () use ($actor, $ticket, $body, $actorRole, $commentType, $files): CourierTicketComment {
+        $preparedAttachments = $this->attachments->uploadMany((string) $ticket->uuid, $actor, $actorRole, $files);
+
+        $comment = DB::transaction(function () use (
+            $actor,
+            $ticket,
+            $body,
+            $actorRole,
+            $commentType,
+            $preparedAttachments,
+        ): CourierTicketComment {
             /** @var CourierTicket $locked */
             $locked = CourierTicket::query()->whereKey($ticket->id)->lockForUpdate()->firstOrFail();
 
@@ -229,9 +249,7 @@ class CourierTicketService
                 'body' => $body,
             ]);
 
-            if ($files !== []) {
-                $this->attachments->storeMany($locked, $actor, $actorRole, $files, $comment);
-            }
+            $this->attachments->persistMany($locked, $actor, $actorRole, $preparedAttachments, $comment);
 
             return $comment->fresh(['author', 'attachments']);
         });
@@ -263,7 +281,14 @@ class CourierTicketService
             ]);
         }
 
-        $resolution = DB::transaction(function () use ($courier, $ticket, $summary, $files): CourierTicketResolution {
+        $preparedAttachments = $this->attachments->uploadMany((string) $ticket->uuid, $courier, 'COURIER', $files);
+
+        $resolution = DB::transaction(function () use (
+            $courier,
+            $ticket,
+            $summary,
+            $preparedAttachments,
+        ): CourierTicketResolution {
             /** @var CourierTicket $locked */
             $locked = CourierTicket::query()->whereKey($ticket->id)->lockForUpdate()->firstOrFail();
 
@@ -299,9 +324,7 @@ class CourierTicketService
                 'body' => $summary,
             ]);
 
-            if ($files !== []) {
-                $this->attachments->storeMany($locked, $courier, 'COURIER', $files, $comment);
-            }
+            $this->attachments->persistMany($locked, $courier, 'COURIER', $preparedAttachments, $comment);
 
             $locked->forceFill([
                 'status' => CourierTicketStatus::AWAITING_RESELLER,
@@ -418,7 +441,14 @@ class CourierTicketService
             ]);
         }
 
-        $updated = DB::transaction(function () use ($reseller, $ticket, $reason, $files): CourierTicket {
+        $preparedAttachments = $this->attachments->uploadMany((string) $ticket->uuid, $reseller, 'RESELLER', $files);
+
+        $updated = DB::transaction(function () use (
+            $reseller,
+            $ticket,
+            $reason,
+            $preparedAttachments,
+        ): CourierTicket {
             /** @var CourierTicket $locked */
             $locked = CourierTicket::query()->whereKey($ticket->id)->lockForUpdate()->firstOrFail();
 
@@ -452,9 +482,7 @@ class CourierTicketService
                 'body' => $reason,
             ]);
 
-            if ($files !== []) {
-                $this->attachments->storeMany($locked, $reseller, 'RESELLER', $files, $comment);
-            }
+            $this->attachments->persistMany($locked, $reseller, 'RESELLER', $preparedAttachments, $comment);
 
             $locked->forceFill([
                 'status' => CourierTicketStatus::REOPENED,

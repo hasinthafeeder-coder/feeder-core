@@ -7,6 +7,7 @@ use Feeder\Core\Enums\SupplierFulfillmentStatus;
 use Feeder\Core\Exceptions\SupplierFulfillmentException;
 use Feeder\Core\Models\Order;
 use Feeder\Core\Models\OrderFulfillmentItem;
+use Feeder\Core\Services\Courier\OrderTrackingService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Validation\ValidationException;
 
@@ -21,6 +22,7 @@ class SupplierOrderApiService
         private readonly SupplierFulfillmentService $fulfillmentService,
         private readonly SupplierInvoiceService $invoiceService,
         private readonly SupplierOrderAuthorizationGuard $authorizationGuard,
+        private readonly OrderTrackingService $orderTrackingService,
     ) {
     }
 
@@ -1135,6 +1137,7 @@ class SupplierOrderApiService
             'courier' => $order->shipment?->courier?->name,
             'waybill' => $order->shipment?->tracking_number,
             'tracking_number' => $order->shipment?->tracking_number,
+            'can_track_order' => $this->orderTrackingService->canTrackOrder($order),
             'invoice_number' => $order->fulfillment?->invoice_number,
             'cod_amount' => $codAmount,
             'currency_code' => $order->currency_code_snapshot,

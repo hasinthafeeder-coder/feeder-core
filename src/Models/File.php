@@ -29,6 +29,7 @@ class File extends Model
                 || $category === FileCategory::EXPENSE_DOCUMENT->value
                 || $category === FileCategory::NOTIFICATION_BANNER->value
                 || $category === FileCategory::MEETING_BANNER->value
+                || $category === FileCategory::COURIER_TICKET_ATTACHMENT->value
             ) {
                 return false;
             }

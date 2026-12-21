@@ -152,6 +152,25 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Courier tracking adapters
+    |--------------------------------------------------------------------------
+    |
+    | Map courier codes to CourierTrackingAdapter implementations.
+    | Unregistered couriers fail closed and do not expose live tracking.
+    |
+    */
+    'courier_tracking_adapters' => [
+        'ROYAL' => \Feeder\Core\Services\Courier\Curfox\RoyalTrackingAdapter::class,
+        'TRANSEXPRESS' => \Feeder\Core\Services\Courier\TransExpress\TransExpressTrackingAdapter::class,
+    ],
+
+    'courier_tracking' => [
+        'connect_timeout_seconds' => (int) env('COURIER_TRACKING_CONNECT_TIMEOUT_SECONDS', 5),
+        'timeout_seconds' => (int) env('COURIER_TRACKING_TIMEOUT_SECONDS', 15),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Courier credential schemas
     |--------------------------------------------------------------------------
     |

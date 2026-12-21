@@ -3,7 +3,7 @@
 namespace Feeder\Core\Services;
 
 use Illuminate\Http\Client\PendingRequest;
-use Illuminate\Http\Client\RequestException;
+use Illuminate\Http\Client\Response as ClientResponse;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 
@@ -13,6 +13,13 @@ class FileService
     {
         return Http::baseUrl(config('feeder.file_server.url'))
             ->acceptJson()
+            ->withToken(config('feeder.file_server.api_key'));
+    }
+
+    protected function binaryClient(): PendingRequest
+    {
+        return Http::baseUrl(config('feeder.file_server.url'))
+            ->accept('*/*')
             ->withToken(config('feeder.file_server.api_key'));
     }
 
@@ -49,5 +56,15 @@ class FileService
                 fclose($fileHandle);
             }
         }
+    }
+
+    public function view(string $uuid): ClientResponse
+    {
+        return $this->binaryClient()->get('/api/files/'.rawurlencode($uuid).'/view');
+    }
+
+    public function download(string $uuid): ClientResponse
+    {
+        return $this->binaryClient()->get('/api/files/'.rawurlencode($uuid).'/download');
     }
 }
