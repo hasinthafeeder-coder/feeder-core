@@ -101,6 +101,12 @@ class ResellerMenu
                         ])
                 )
                 ->addItem(
+                    MenuItem::make('Order Search')
+                        ->icon('manage_search')
+                        ->route('orders.search')
+                        ->permission('orders.view')
+                )
+                ->addItem(
                     MenuItem::make('Order Follow-ups')
                         ->icon('support_agent')
                         ->route('order-follow-ups.index')
