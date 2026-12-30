@@ -62,6 +62,13 @@ class Company extends Model
         return $this->belongsTo(User::class, 'owner_user_id');
     }
 
+    public function isOwnedBy(User $user): bool
+    {
+        return $this->owner_user_id !== null
+            && (int) $this->owner_user_id === (int) $user->id
+            && (int) $user->company_id === (int) $this->id;
+    }
+
     public function portal(): BelongsTo
     {
         return $this->belongsTo(Portal::class);

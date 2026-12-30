@@ -29,7 +29,7 @@ class StockListService
     }
 
     public function paginateForSupplier(
-        int $supplierId,
+        int|array $supplierId,
         ?string $search = null,
         string $stockStatus = '',
     ): LengthAwarePaginator {
@@ -82,11 +82,11 @@ class StockListService
         ];
     }
 
-    public function supplierCounts(int $supplierId): array
+    public function supplierCounts(int|array $supplierId): array
     {
         // Count without selectSub so stock-status bindings stay unambiguous.
         $baseQuery = fn () => ProductVariant::query()
-            ->whereHas('product', fn (Builder $productQuery) => $productQuery->forSupplier($supplierId));
+            ->whereHas('product', fn (Builder $productQuery) => $productQuery->whereIn('supplier_id', (array) $supplierId));
 
         return [
             'all' => $baseQuery()->count(),
@@ -162,10 +162,10 @@ class StockListService
             ]);
     }
 
-    private function baseSupplierVariantQuery(int $supplierId): Builder
+    private function baseSupplierVariantQuery(int|array $supplierId): Builder
     {
         return $this->baseVariantQuery()
-            ->where('products.supplier_id', $supplierId);
+            ->whereIn('products.supplier_id', (array) $supplierId);
     }
 
     private function applyAdminFilters(

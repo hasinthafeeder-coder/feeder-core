@@ -214,13 +214,15 @@ class ResellerEarningEligibilityEvaluator
      *     import: CourierReceiptImport|null,
      *     candidate_count: int
      * }
+     * @param  Collection<int, CourierReceiptImportRow>|null  $candidateRows  All preloaded confirmed matched rows for this order.
      */
     public function resolveConfirmedDeliveryEvidence(
         Order $order,
         ?CourierReceiptImportRow $preferredRow = null,
         ?ResellerEarningObligation $obligation = null,
+        ?Collection $candidateRows = null,
     ): array {
-        $confirmedMatched = $this->collectConfirmedMatchedEvidence($order);
+        $confirmedMatched = $this->collectConfirmedMatchedEvidence($order, $candidateRows);
         $consistentCandidates = $this->filterConsistentEvidence($order, $confirmedMatched);
 
         if ($preferredRow !== null) {
@@ -375,9 +377,9 @@ class ResellerEarningEligibilityEvaluator
     /**
      * @return Collection<int, array{row: CourierReceiptImportRow, import: CourierReceiptImport}>
      */
-    private function collectConfirmedMatchedEvidence(Order $order): Collection
+    private function collectConfirmedMatchedEvidence(Order $order, ?Collection $candidateRows = null): Collection
     {
-        $rows = CourierReceiptImportRow::query()
+        $rows = $candidateRows ?? CourierReceiptImportRow::query()
             ->with('import')
             ->where('matched_order_id', $order->id)
             ->where('match_result', CourierReceiptImportRowMatchResult::MATCHED->value)
@@ -391,6 +393,7 @@ class ResellerEarningEligibilityEvaluator
         $matched = collect();
 
         foreach ($rows as $row) {
+            $row->loadMissing('import');
             $import = $row->import;
             if ($this->isConfirmedMatchedEvidence($row, $import, (int) $order->id)) {
                 $matched->push(['row' => $row, 'import' => $import]);

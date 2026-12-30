@@ -252,6 +252,8 @@ class FeederCoreServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        $this->loadViewsFrom(__DIR__.'/../../resources/views', 'feeder');
+
         // OrderConfirmed must not drive courier booking. Booking happens before
         // CONFIRMED in Manual Create, Call Center, and bank-transfer approval.
         // BookCourierWhenOrderConfirmed is retained only as a no-op safety net.

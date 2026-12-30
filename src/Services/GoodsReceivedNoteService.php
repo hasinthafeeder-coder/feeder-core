@@ -35,7 +35,7 @@ class GoodsReceivedNoteService
                 ),
             ]);
 
-            $this->syncItems($grn, $items, $supplierId);
+            $this->syncItems($grn, $items, $supplierId, (int) ($headerData['updated_by'] ?? $supplierId));
 
             return $grn->fresh($this->defaultRelations());
         });
@@ -63,7 +63,7 @@ class GoodsReceivedNoteService
             $grn->update($updateData);
 
             $grn->items()->delete();
-            $this->syncItems($grn, $items, (int) $grn->supplier_id);
+            $this->syncItems($grn, $items, (int) $grn->supplier_id, (int) $updateData['updated_by']);
 
             return $grn->fresh($this->defaultRelations());
         });
@@ -133,7 +133,7 @@ class GoodsReceivedNoteService
      *     notes?: string|null
      * }>  $items
      */
-    protected function syncItems(GoodsReceivedNote $grn, array $items, int $supplierId): void
+    protected function syncItems(GoodsReceivedNote $grn, array $items, int $supplierId, int $updatedBy): void
     {
         $this->validateSupplierProductOwnership($supplierId, $items);
 
@@ -162,7 +162,7 @@ class GoodsReceivedNoteService
                 'notes' => $item['notes'] ?? null,
             ]);
 
-            $this->updateVariantCostIfChanged($variant, $item['unit_cost'], $supplierId);
+            $this->updateVariantCostIfChanged($variant, $item['unit_cost'], $updatedBy);
         }
     }
 

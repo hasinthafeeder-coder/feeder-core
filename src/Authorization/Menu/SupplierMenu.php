@@ -96,7 +96,8 @@ class SupplierMenu
                         ->children([
                             MenuItem::make('Create GRN')
                                 ->route('grns.create')
-                                ->permission('grns.create'),
+                                ->permission('grns.create')
+                                ->visible(fn ($user) => $user?->company?->isOwnedBy($user) ?? false),
 
                             MenuItem::make('All GRNs')
                                 ->route('grns.index')
