@@ -142,6 +142,7 @@ class FeederCoreServiceProvider extends ServiceProvider
         $this->app->singleton(SmsGatewayInterface::class, IpromoSmsGateway::class);
         $this->app->singleton(IpromoSmsGateway::class);
         $this->app->singleton(RegistrationOtpChallengeService::class);
+        $this->app->singleton(\Feeder\Core\Services\Auth\PasswordResetOtpService::class);
 
         $this->app->singleton(CountryRegistrationRuleService::class);
         $this->app->singleton(SriLankaBankBranchCatalog::class);
