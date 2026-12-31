@@ -261,6 +261,12 @@ class ResellerMenu
                         ->icon('account_circle')
                         ->route('profile.edit')
                 )
+                ->addItem(
+                    MenuItem::make('BizBot Integration')
+                        ->icon('hub')
+                        ->route('integrations.bizbot.show')
+                        ->visible(static fn ($user): bool => ! self::isCallCenterAgent($user))
+                )
         );
 
         return $menu;

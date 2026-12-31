@@ -131,7 +131,7 @@ class SelloraEligibilityService
         }
 
         return [
-            'provider' => 'sellora',
+            'provider' => $grant->providerValue(),
             'status' => $status->value,
             'reason_codes' => array_values(array_unique($reasonCodes)),
             'evaluated_at' => now()->utc()->toIso8601String(),

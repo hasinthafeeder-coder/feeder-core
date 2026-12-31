@@ -9,6 +9,7 @@ use Feeder\Core\Models\Market;
 use Feeder\Core\Models\Order;
 use Feeder\Core\Models\OrderStatusHistory;
 use Feeder\Core\Models\StockReservation;
+use Feeder\Core\Services\Integration\IntegrationOutboxRecorder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -24,6 +25,7 @@ class OrderStatusService
         private readonly OrderDiscountService $discountService,
         private readonly OrderAuthorizationGuard $authorizationGuard,
         private readonly AfterHoursDeterminationService $afterHoursDeterminationService,
+        private readonly IntegrationOutboxRecorder $outboxRecorder,
     ) {
     }
 
@@ -178,6 +180,8 @@ class OrderStatusService
                 'changed_by_company_id' => $changedByCompanyId,
                 'reason' => $reason,
             ]);
+
+            $this->outboxRecorder->recordStatusChange($order->fresh(), $fromStatus, $toStatus);
 
             if ($toStatus === OrderStatus::CONFIRMED) {
                 $confirmedOrderId = (int) $order->id;
