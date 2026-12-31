@@ -689,8 +689,22 @@ class CourierReceiptImportService
 
         $matchValue = $matchResult?->value ?? (string) $row->getRawOriginal('match_result');
 
-        if ($this->reportOutcome($row) === CourierReportOutcomeClassifier::RETURNED) {
+        $outcome = $this->reportOutcome($row);
+
+        if ($outcome === CourierReportOutcomeClassifier::RETURNED) {
             return $this->confirmReturnRow($admin, $import, $row, $matchValue);
+        }
+
+        if ($outcome !== CourierReportOutcomeClassifier::DELIVERED) {
+            return [
+                'row_number' => (int) $row->row_number,
+                'match_result' => $matchValue,
+                'order_id' => $row->matched_order_id !== null ? (int) $row->matched_order_id : null,
+                'order_number' => $row->matched_order_number,
+                'application_id' => null,
+                'outcome' => 'skipped',
+                'message' => 'Courier status is not a known delivered or returned token. The order was not changed.',
+            ];
         }
 
         $application = $this->remittanceApplications->apply($admin, $import, $row);
@@ -775,9 +789,15 @@ class CourierReceiptImportService
         $fields = $row->remittance_provided_fields;
         $outcome = is_array($fields) ? ($fields['report_outcome'] ?? null) : null;
 
-        return $outcome === CourierReportOutcomeClassifier::RETURNED
-            ? CourierReportOutcomeClassifier::RETURNED
-            : CourierReportOutcomeClassifier::DELIVERED;
+        if ($outcome === CourierReportOutcomeClassifier::RETURNED) {
+            return CourierReportOutcomeClassifier::RETURNED;
+        }
+
+        if ($outcome === CourierReportOutcomeClassifier::DELIVERED || $outcome === null || $outcome === '') {
+            return CourierReportOutcomeClassifier::DELIVERED;
+        }
+
+        return '';
     }
 
     private function persistConfirmationFailure(int $importId, Throwable $exception): void

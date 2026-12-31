@@ -118,6 +118,13 @@ class CourierRemittanceApplicationService
                 ]);
             }
 
+            if ($this->reportOutcome($lockedRow) !== CourierReportOutcomeClassifier::DELIVERED) {
+                return array_merge($base, [
+                    'outcome' => 'ineligible',
+                    'message' => 'Courier status is not a known delivered token. Delivery remittance was not applied.',
+                ]);
+            }
+
             if ($matchResult !== CourierReceiptImportRowMatchResult::MATCHED) {
                 return array_merge($base, [
                     'outcome' => $matchResult === CourierReceiptImportRowMatchResult::ALREADY_APPLIED
@@ -362,9 +369,15 @@ class CourierRemittanceApplicationService
         $fields = $row->remittance_provided_fields;
         $outcome = is_array($fields) ? ($fields['report_outcome'] ?? null) : null;
 
-        return $outcome === CourierReportOutcomeClassifier::RETURNED
-            ? CourierReportOutcomeClassifier::RETURNED
-            : CourierReportOutcomeClassifier::DELIVERED;
+        if ($outcome === CourierReportOutcomeClassifier::RETURNED) {
+            return CourierReportOutcomeClassifier::RETURNED;
+        }
+
+        if ($outcome === CourierReportOutcomeClassifier::DELIVERED || $outcome === null || $outcome === '') {
+            return CourierReportOutcomeClassifier::DELIVERED;
+        }
+
+        return '';
     }
 
     private function syncAlreadyAppliedCount(CourierReceiptImport $import): void

@@ -251,9 +251,19 @@ class CourierReceiptImportMatcher
             ]);
         }
 
-        $outcome = ($enriched['report_outcome'] ?? null) === CourierReportOutcomeClassifier::RETURNED
-            ? CourierReportOutcomeClassifier::RETURNED
-            : CourierReportOutcomeClassifier::DELIVERED;
+        $rawOutcome = $enriched['report_outcome'] ?? null;
+        if ($rawOutcome === CourierReportOutcomeClassifier::RETURNED) {
+            $outcome = CourierReportOutcomeClassifier::RETURNED;
+        } elseif ($rawOutcome === CourierReportOutcomeClassifier::DELIVERED || $rawOutcome === null || $rawOutcome === '') {
+            // Native parsers set an explicit outcome. The unused Feeder template
+            // parser has no status column, so a missing outcome stays delivered.
+            $outcome = CourierReportOutcomeClassifier::DELIVERED;
+        } else {
+            return array_merge($enriched, [
+                'match_result' => CourierReceiptImportRowMatchResult::INVALID,
+                'message' => 'Courier status is not a known delivered or returned token. The row was not treated as delivered or returned.',
+            ]);
+        }
 
         return array_merge($enriched, [
             'match_result' => CourierReceiptImportRowMatchResult::MATCHED,
