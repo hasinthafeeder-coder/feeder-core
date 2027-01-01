@@ -26,8 +26,7 @@ class SupplierFulfillmentService
         private readonly SupplierInvoiceService $invoiceService,
         private readonly StockService $stockService,
         private readonly OrderStatusService $orderStatusService,
-    ) {
-    }
+    ) {}
 
     /**
      * Ensure a FRESH fulfillment record exists for an eligible confirmed NEW order.
@@ -900,21 +899,6 @@ class SupplierFulfillmentService
         return $fulfillment;
     }
 
-    private function assertConfirmedNewOrder(Order $order): void
-    {
-        if ($order->status !== OrderStatus::CONFIRMED) {
-            throw ValidationException::withMessages([
-                'status' => ['Only confirmed orders can enter supplier fulfillment.'],
-            ]);
-        }
-
-        if ($order->order_type !== OrderType::NEW) {
-            throw ValidationException::withMessages([
-                'order_type' => ['Exchange orders are not supported in Phase 2A fulfillment.'],
-            ]);
-        }
-    }
-
     /**
      * @param  \Illuminate\Support\Collection<int, StockReservation>  $reservations
      * @param  \Illuminate\Support\Collection<int, \Feeder\Core\Models\OrderItem>  $items
@@ -951,6 +935,25 @@ class SupplierFulfillmentService
         }
 
         return $needed === [];
+    }
+
+    private function assertConfirmedNewOrder(Order $order): void
+    {
+        if ($order->status !== OrderStatus::CONFIRMED) {
+            throw ValidationException::withMessages([
+                'status' => ['Only confirmed orders can enter supplier fulfillment.'],
+            ]);
+        }
+
+        $orderType = $order->order_type instanceof OrderType
+            ? $order->order_type
+            : OrderType::tryFrom((string) $order->order_type);
+
+        if ($orderType === null || ! $orderType->isSupplierFulfillable()) {
+            throw ValidationException::withMessages([
+                'order_type' => ['Exchange orders are not supported in Phase 2A fulfillment.'],
+            ]);
+        }
     }
 
     /**

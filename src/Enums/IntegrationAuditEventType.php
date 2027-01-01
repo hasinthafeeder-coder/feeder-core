@@ -19,6 +19,7 @@ enum IntegrationAuditEventType: string
     case CREDENTIALS_REVOKED = 'CREDENTIALS_REVOKED';
     case CREDENTIALS_EXCHANGED = 'CREDENTIALS_EXCHANGED';
     case STOCK_READ = 'STOCK_READ';
+    case CITY_READ = 'CITY_READ';
     case FILE_READ = 'FILE_READ';
     case ORDER_CREATED = 'ORDER_CREATED';
     case ORDER_READ = 'ORDER_READ';

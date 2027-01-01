@@ -8,7 +8,11 @@ namespace Feeder\Core\Services\Supplier;
  */
 class SupplierRegistrationInvitationService
 {
-    public const QUERY_PARAMETER = 'code';
+    public const ROUTE_PARAMETER = 'invitationKey';
+
+    public const SESSION_KEY = 'supplier_registration_invitation_key';
+
+    public const INVITATION_KEY_PATTERN = '/^\d{4}$/';
 
     public function invitationCode(): string
     {
@@ -26,9 +30,18 @@ class SupplierRegistrationInvitationService
         return rtrim($configured, '/');
     }
 
+    /**
+     * Supplier portal registration can proceed when a four-digit invitation key is configured.
+     * The public portal URL is required only to build the admin copyable link.
+     */
+    public function hasConfiguredInvitationKey(): bool
+    {
+        return preg_match(self::INVITATION_KEY_PATTERN, $this->invitationCode()) === 1;
+    }
+
     public function isConfigured(): bool
     {
-        return $this->invitationCode() !== '' && $this->portalPublicBaseUrl() !== '';
+        return $this->hasConfiguredInvitationKey() && $this->portalPublicBaseUrl() !== '';
     }
 
     public function registrationUrl(): ?string
@@ -37,25 +50,21 @@ class SupplierRegistrationInvitationService
             return null;
         }
 
-        return $this->portalPublicBaseUrl()
-            .'/auth/register?'
-            .http_build_query([self::QUERY_PARAMETER => $this->invitationCode()]);
+        return $this->portalPublicBaseUrl().'/auth/register/'.$this->invitationCode();
     }
 
     public function matches(?string $providedCode): bool
     {
-        $expected = $this->invitationCode();
-
-        if ($expected === '' || $providedCode === null) {
+        if (! $this->hasConfiguredInvitationKey() || $providedCode === null) {
             return false;
         }
 
         $provided = trim($providedCode);
 
-        if ($provided === '') {
+        if (preg_match(self::INVITATION_KEY_PATTERN, $provided) !== 1) {
             return false;
         }
 
-        return hash_equals($expected, $provided);
+        return hash_equals($this->invitationCode(), $provided);
     }
 }

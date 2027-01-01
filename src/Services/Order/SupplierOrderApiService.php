@@ -3,6 +3,7 @@
 namespace Feeder\Core\Services\Order;
 
 use Feeder\Core\Enums\OrderStatus;
+use Feeder\Core\Enums\OrderType;
 use Feeder\Core\Enums\SupplierFulfillmentStatus;
 use Feeder\Core\Exceptions\SupplierFulfillmentException;
 use Feeder\Core\Models\Order;
@@ -905,6 +906,10 @@ class SupplierOrderApiService
             $fulfillmentStatus = $order->fulfillment->status->value;
         }
 
+        $orderType = $order->order_type instanceof OrderType
+            ? $order->order_type
+            : OrderType::tryFrom((string) $order->order_type);
+
         return $this->presentListOrder($order, [
             'fulfillment_status' => $fulfillmentStatus,
             'can_cancel' => $this->fulfillmentService->canCancel($order, $supplierId),
@@ -914,6 +919,7 @@ class SupplierOrderApiService
             'order_status_label' => $order->status instanceof OrderStatus
                 ? $order->status->label()
                 : (string) $order->status,
+            'order_type' => $orderType?->value ?? (string) ($order->order_type ?: ''),
         ]);
     }
 

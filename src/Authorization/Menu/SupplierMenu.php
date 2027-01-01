@@ -126,6 +126,18 @@ class SupplierMenu
                         ->route('ui.employees.index')
                         ->permission('employees.view')
                 )
+                ->addItem(
+                    MenuItem::make('Reorder Desk Users')
+                        ->icon('manage_accounts')
+                        ->route('reorder-desk-users.index')
+                        ->permission('reorder-desk-users.view')
+                )
+                ->addItem(
+                    MenuItem::make('Manufacturer Reorder Desk')
+                        ->icon('replay')
+                        ->route('reorder-desk.index')
+                        ->permission('reorder-desk.view')
+                )
         );
 
         $menu->addSection(

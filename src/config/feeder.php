@@ -65,6 +65,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Reseller registration public URL
+    |--------------------------------------------------------------------------
+    |
+    | Canonical reseller portal base URL used when admin or reseller screens
+    | build copyable referral registration links.
+    | RESELLER_PORTAL_PUBLIC_URL: example https://reseller.feederglobal.tech
+    | (trailing slash optional). Independent of the current request host.
+    | When unset, referral links use https://reseller.feederglobal.tech.
+    |
+    */
+    'reseller_registration' => [
+        'portal_public_url' => env('RESELLER_PORTAL_PUBLIC_URL'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Market commercial identifiers
     |--------------------------------------------------------------------------
     |
