@@ -121,14 +121,23 @@ class SriLankaBankBranchCatalog
         }
 
         $decoded = json_decode((string) file_get_contents($path), true);
+        $institutions = null;
 
-        if (! is_array($decoded) || ! isset($decoded['banks']) || ! is_array($decoded['banks'])) {
+        if (is_array($decoded)) {
+            if (isset($decoded['institutions']) && is_array($decoded['institutions'])) {
+                $institutions = $decoded['institutions'];
+            } elseif (isset($decoded['banks']) && is_array($decoded['banks'])) {
+                $institutions = $decoded['banks'];
+            }
+        }
+
+        if (! is_array($institutions)) {
             throw new RuntimeException('Sri Lankan bank/branch dataset is invalid.');
         }
 
         $indexed = [];
 
-        foreach ($decoded['banks'] as $bank) {
+        foreach ($institutions as $bank) {
             if (! is_array($bank)) {
                 continue;
             }

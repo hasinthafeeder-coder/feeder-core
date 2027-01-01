@@ -13,23 +13,53 @@ class SriLankaBankBranchCatalogTest extends TestCase
         $banks = $catalog->listBanks();
 
         $this->assertNotEmpty($banks);
-        $this->assertCount(44, $banks);
+        $this->assertCount(66, $banks);
 
-        $first = $banks[0];
-        $this->assertIsString($first['bank_code']);
-        $this->assertNotSame('', $first['bank_code']);
+        $branchTotal = 0;
+        $bankWithBranches = null;
+        $branches = [];
 
-        $branches = $catalog->listBranchesForBank($first['bank_code']);
-        $this->assertIsArray($branches);
-        $this->assertNotEmpty($branches);
+        foreach ($banks as $bank) {
+            $this->assertIsString($bank['bank_code']);
+            $this->assertNotSame('', $bank['bank_code']);
+            $this->assertNotSame('', $bank['bank_name']);
+
+            $bankBranches = $catalog->listBranchesForBank($bank['bank_code']);
+            $this->assertIsArray($bankBranches);
+            $branchTotal += count($bankBranches);
+
+            if ($bankWithBranches === null && $bankBranches !== []) {
+                $bankWithBranches = $bank;
+                $branches = $bankBranches;
+            }
+        }
+
+        $this->assertSame(4119, $branchTotal);
+        $this->assertNotNull($bankWithBranches);
         $this->assertIsString($branches[0]['branch_code']);
 
-        $resolved = $catalog->resolveSelection($first['bank_code'], $branches[0]['branch_code']);
+        $resolved = $catalog->resolveSelection($bankWithBranches['bank_code'], $branches[0]['branch_code']);
         $this->assertNotNull($resolved);
-        $this->assertSame($first['bank_code'], $resolved['bank_code']);
+        $this->assertSame($bankWithBranches['bank_code'], $resolved['bank_code']);
         $this->assertSame($branches[0]['branch_code'], $resolved['branch_code']);
-        $this->assertSame($first['bank_name'], $resolved['bank_name']);
+        $this->assertSame($bankWithBranches['bank_name'], $resolved['bank_name']);
         $this->assertSame($branches[0]['branch_name'], $resolved['branch_name']);
+    }
+
+    public function test_bank_of_ceylon_city_office_keeps_leading_zero_branch_code(): void
+    {
+        $catalog = new SriLankaBankBranchCatalog();
+
+        $this->assertSame('Bank of Ceylon', $catalog->findBankName('7010'));
+        $this->assertTrue($catalog->isValidBranchForBank('7010', '001'));
+        $this->assertSame('City Office', $catalog->findBranchName('7010', '001'));
+        $this->assertFalse($catalog->isValidBranchForBank('7010', '1'));
+
+        $resolved = $catalog->resolveSelection('7010', '001');
+        $this->assertNotNull($resolved);
+        $this->assertSame('7010', $resolved['bank_code']);
+        $this->assertSame('001', $resolved['branch_code']);
+        $this->assertSame('City Office', $resolved['branch_name']);
     }
 
     public function test_branch_from_another_bank_is_rejected(): void
