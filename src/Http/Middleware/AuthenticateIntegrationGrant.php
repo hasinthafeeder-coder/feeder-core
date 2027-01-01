@@ -51,6 +51,32 @@ class AuthenticateIntegrationGrant
             ], $exception->status);
         }
 
+        $requiredScopes = [];
+        foreach ($options as $option) {
+            if ($option === 'allow_revoked' || $option === '') {
+                continue;
+            }
+
+            $requiredScopes[] = str_starts_with($option, 'scope:')
+                ? substr($option, 6)
+                : $option;
+        }
+
+        foreach ($requiredScopes as $scope) {
+            if (! $grant->hasScope($scope)) {
+                return response()->json([
+                    'error' => [
+                        'code' => 'FORBIDDEN_SCOPE',
+                        'message' => 'The grant does not include the required scope.',
+                        'details' => (object) [],
+                    ],
+                    'meta' => [
+                        'request_id' => (string) $request->attributes->get('integration_request_id', ''),
+                    ],
+                ], 403);
+            }
+        }
+
         $request->attributes->set('integration_grant', $grant);
 
         return $next($request);

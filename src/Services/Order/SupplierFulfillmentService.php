@@ -26,8 +26,7 @@ class SupplierFulfillmentService
         private readonly SupplierInvoiceService $invoiceService,
         private readonly StockService $stockService,
         private readonly OrderStatusService $orderStatusService,
-    ) {
-    }
+    ) {}
 
     /**
      * Ensure a FRESH fulfillment record exists for an eligible confirmed NEW order.
@@ -153,65 +152,77 @@ class SupplierFulfillmentService
                 ->lockForUpdate()
                 ->get();
 
-            $existingActive = StockReservation::query()
+            $existingReservations = StockReservation::query()
                 ->active()
                 ->where('order_id', $order->id)
-                ->exists();
-
-            if ($existingActive) {
-                throw ValidationException::withMessages([
-                    'stock' => ['Stock is already reserved for this order.'],
-                ]);
-            }
-
-            $available = $this->stockService->availableQuantitiesForVariants($variantIds);
-            $shortages = [];
-
-            foreach ($items as $item) {
-                $variantId = (int) $item->product_variant_id;
-                $needed = (int) $item->quantity;
-                $have = (int) ($available[$variantId] ?? 0);
-
-                if ($have < $needed) {
-                    $shortages[] = [
-                        'order_item_id' => $item->id,
-                        'product_variant_id' => $variantId,
-                        'required' => $needed,
-                        'available' => $have,
-                    ];
-                }
-            }
-
-            if ($shortages !== []) {
-                throw ValidationException::withMessages([
-                    'stock' => [
-                        'Insufficient stock to send this order to print. No reservations were created.',
-                    ],
-                ]);
-            }
+                ->lockForUpdate()
+                ->get();
 
             $reservationRows = [];
 
-            foreach ($items as $item) {
-                $reservation = StockReservation::query()->create([
-                    'order_id' => $order->id,
-                    'order_item_id' => $item->id,
-                    'product_variant_id' => $item->product_variant_id,
-                    'quantity' => (int) $item->quantity,
-                    'status' => StockReservationStatus::ACTIVE,
-                    'reserved_by' => $actorUserId,
-                    'reserved_at' => now(),
-                ]);
+            if ($existingReservations->isNotEmpty()) {
+                if (! $this->reservationsMatchOrderItems($existingReservations, $items)) {
+                    throw ValidationException::withMessages([
+                        'stock' => ['Stock is already reserved for this order.'],
+                    ]);
+                }
 
-                $reservationRows[] = [
-                    'reservation_id' => $reservation->id,
-                    'order_item_id' => $item->id,
-                    'product_variant_id' => (int) $item->product_variant_id,
-                    'quantity' => (int) $item->quantity,
-                ];
+                foreach ($existingReservations as $reservation) {
+                    $reservationRows[] = [
+                        'reservation_id' => $reservation->id,
+                        'order_item_id' => $reservation->order_item_id,
+                        'product_variant_id' => (int) $reservation->product_variant_id,
+                        'quantity' => (int) $reservation->quantity,
+                    ];
+                }
+            } else {
+                $available = $this->stockService->availableQuantitiesForVariants($variantIds);
+                $shortages = [];
 
-                // Consume from local available map so multi-line same-variant orders check correctly.
-                $available[(int) $item->product_variant_id] -= (int) $item->quantity;
+                foreach ($items as $item) {
+                    $variantId = (int) $item->product_variant_id;
+                    $needed = (int) $item->quantity;
+                    $have = (int) ($available[$variantId] ?? 0);
+
+                    if ($have < $needed) {
+                        $shortages[] = [
+                            'order_item_id' => $item->id,
+                            'product_variant_id' => $variantId,
+                            'required' => $needed,
+                            'available' => $have,
+                        ];
+                    }
+                }
+
+                if ($shortages !== []) {
+                    throw ValidationException::withMessages([
+                        'stock' => [
+                            'Insufficient stock to send this order to print. No reservations were created.',
+                        ],
+                    ]);
+                }
+
+                foreach ($items as $item) {
+                    $reservation = StockReservation::query()->create([
+                        'order_id' => $order->id,
+                        'order_item_id' => $item->id,
+                        'product_variant_id' => $item->product_variant_id,
+                        'quantity' => (int) $item->quantity,
+                        'status' => StockReservationStatus::ACTIVE,
+                        'reserved_by' => $actorUserId,
+                        'reserved_at' => now(),
+                    ]);
+
+                    $reservationRows[] = [
+                        'reservation_id' => $reservation->id,
+                        'order_item_id' => $item->id,
+                        'product_variant_id' => (int) $item->product_variant_id,
+                        'quantity' => (int) $item->quantity,
+                    ];
+
+                    // Consume from local available map so multi-line same-variant orders check correctly.
+                    $available[(int) $item->product_variant_id] -= (int) $item->quantity;
+                }
             }
 
             $fulfillment->update([
@@ -888,6 +899,44 @@ class SupplierFulfillmentService
         return $fulfillment;
     }
 
+    /**
+     * @param  \Illuminate\Support\Collection<int, StockReservation>  $reservations
+     * @param  \Illuminate\Support\Collection<int, \Feeder\Core\Models\OrderItem>  $items
+     */
+    private function reservationsMatchOrderItems($reservations, $items): bool
+    {
+        if ($reservations->count() !== $items->count()) {
+            return false;
+        }
+
+        $needed = [];
+        foreach ($items as $item) {
+            $needed[(int) $item->id] = [
+                'product_variant_id' => (int) $item->product_variant_id,
+                'quantity' => (int) $item->quantity,
+            ];
+        }
+
+        foreach ($reservations as $reservation) {
+            $itemId = (int) $reservation->order_item_id;
+            if (! isset($needed[$itemId])) {
+                return false;
+            }
+
+            if ((int) $reservation->product_variant_id !== $needed[$itemId]['product_variant_id']) {
+                return false;
+            }
+
+            if ((int) $reservation->quantity !== $needed[$itemId]['quantity']) {
+                return false;
+            }
+
+            unset($needed[$itemId]);
+        }
+
+        return $needed === [];
+    }
+
     private function assertConfirmedNewOrder(Order $order): void
     {
         if ($order->status !== OrderStatus::CONFIRMED) {
@@ -896,7 +945,11 @@ class SupplierFulfillmentService
             ]);
         }
 
-        if ($order->order_type !== OrderType::NEW) {
+        $orderType = $order->order_type instanceof OrderType
+            ? $order->order_type
+            : OrderType::tryFrom((string) $order->order_type);
+
+        if ($orderType === null || ! $orderType->isSupplierFulfillable()) {
             throw ValidationException::withMessages([
                 'order_type' => ['Exchange orders are not supported in Phase 2A fulfillment.'],
             ]);

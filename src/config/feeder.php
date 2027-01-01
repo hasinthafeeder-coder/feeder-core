@@ -39,6 +39,10 @@ return [
             FILTER_VALIDATE_BOOL
         ),
         'rate_limit_per_minute' => (int) env('FEEDER_INTEGRATION_RATE_LIMIT_PER_MINUTE', 120),
+        'bizbot_webhook_url' => env('FEEDER_BIZBOT_WEBHOOK_URL', ''),
+        'bizbot_webhook_secret' => env('FEEDER_BIZBOT_WEBHOOK_SECRET', ''),
+        'webhook_timeout_seconds' => (int) env('FEEDER_INTEGRATION_WEBHOOK_TIMEOUT_SECONDS', 10),
+        'webhook_max_attempts' => (int) env('FEEDER_INTEGRATION_WEBHOOK_MAX_ATTEMPTS', 10),
     ],
 
     /*
@@ -57,6 +61,22 @@ return [
     'supplier_registration' => [
         'portal_public_url' => env('SUPPLIER_PORTAL_PUBLIC_URL'),
         'invitation_code' => env('SUPPLIER_REGISTRATION_INVITATION_CODE'),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Reseller registration public URL
+    |--------------------------------------------------------------------------
+    |
+    | Canonical reseller portal base URL used when admin or reseller screens
+    | build copyable referral registration links.
+    | RESELLER_PORTAL_PUBLIC_URL: example https://reseller.feederglobal.tech
+    | (trailing slash optional). Independent of the current request host.
+    | When unset, referral links use https://reseller.feederglobal.tech.
+    |
+    */
+    'reseller_registration' => [
+        'portal_public_url' => env('RESELLER_PORTAL_PUBLIC_URL'),
     ],
 
     /*

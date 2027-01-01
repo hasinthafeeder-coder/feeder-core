@@ -180,6 +180,16 @@ class User extends Authenticatable
         return $this->belongsTo(self::class, 'introducer_bonus_target_exception_updated_by');
     }
 
+    public function reorderDeskAccount(): HasOne
+    {
+        return $this->hasOne(ReorderDeskAccount::class, 'user_id');
+    }
+
+    public function managedReorderDeskAccounts(): HasMany
+    {
+        return $this->hasMany(ReorderDeskAccount::class, 'parent_supplier_user_id');
+    }
+
     protected function casts(): array
     {
         return [

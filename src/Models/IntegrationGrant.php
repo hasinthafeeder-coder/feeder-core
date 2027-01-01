@@ -54,6 +54,20 @@ class IntegrationGrant extends Model
         return $this->hasMany(IntegrationAuditEvent::class, 'integration_grant_id');
     }
 
+    public function hasScope(string $scope): bool
+    {
+        $scopes = $this->scopes ?? [];
+
+        return is_array($scopes) && in_array($scope, $scopes, true);
+    }
+
+    public function providerValue(): string
+    {
+        return $this->provider instanceof IntegrationProvider
+            ? $this->provider->value
+            : (string) $this->provider;
+    }
+
     public function isActive(): bool
     {
         $status = $this->status instanceof IntegrationGrantStatus

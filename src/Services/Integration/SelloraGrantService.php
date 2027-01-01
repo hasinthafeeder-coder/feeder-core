@@ -308,7 +308,9 @@ class SelloraGrantService
         if ($result['changed']) {
             $this->auditLogger->record(
                 IntegrationAuditEventType::GRANT_REVOKED,
-                IntegrationProvider::SELLORA,
+                $result['grant']->provider instanceof IntegrationProvider
+                    ? $result['grant']->provider
+                    : (IntegrationProvider::tryFrom((string) $result['grant']->provider) ?? IntegrationProvider::SELLORA),
                 clientId: (int) $client->id,
                 grantId: (int) $result['grant']->id,
                 companyId: (int) $result['grant']->company_id,
@@ -317,7 +319,9 @@ class SelloraGrantService
                 userAgent: $userAgent,
                 meta: [
                     'grant_uuid' => $result['grant']->uuid,
-                    'revoked_by_actor' => 'sellora_service',
+                    'revoked_by_actor' => $result['grant']->providerValue() === IntegrationProvider::BIZBOT->value
+                        ? 'bizbot_service'
+                        : 'sellora_service',
                 ],
             );
         }

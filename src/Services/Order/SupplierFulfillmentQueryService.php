@@ -20,8 +20,7 @@ class SupplierFulfillmentQueryService
 {
     public function __construct(
         private readonly SupplierOrderAuthorizationGuard $authorizationGuard,
-    ) {
-    }
+    ) {}
 
     /**
      * Fresh eligibility:
@@ -35,7 +34,7 @@ class SupplierFulfillmentQueryService
         return Order::query()
             ->where('supplier_id', $supplierId)
             ->where('status', OrderStatus::CONFIRMED->value)
-            ->where('order_type', OrderType::NEW->value)
+            ->whereIn('order_type', OrderType::supplierFulfillableValues())
             ->where(function (Builder $query): void {
                 $query->whereDoesntHave('fulfillment')
                     ->orWhereHas('fulfillment', function (Builder $fulfillment): void {
@@ -196,7 +195,11 @@ class SupplierFulfillmentQueryService
             return false;
         }
 
-        if ($order->order_type !== OrderType::NEW) {
+        $orderType = $order->order_type instanceof OrderType
+            ? $order->order_type
+            : OrderType::tryFrom((string) $order->order_type);
+
+        if ($orderType === null || ! $orderType->isSupplierFulfillable()) {
             return false;
         }
 

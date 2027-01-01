@@ -10,6 +10,14 @@ use Illuminate\Support\Str;
 
 class ProductVariant extends Model
 {
+    /**
+     * Variant price and activity changes must bump products.updated_at
+     * so incremental catalog sync can see them.
+     *
+     * @var list<string>
+     */
+    protected $touches = ['product'];
+
     public $incrementing = true;
 
     protected $keyType = 'int';

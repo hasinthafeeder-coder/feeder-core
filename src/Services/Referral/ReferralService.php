@@ -8,6 +8,7 @@ use Feeder\Core\Models\ReferralCode;
 use Feeder\Core\Models\ReferralRelationship;
 use Feeder\Core\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -27,9 +28,10 @@ class ReferralService
         }
 
         $topParentUserId = ReferralRelationship::query()
+            ->withoutGlobalScopes()
             ->from('referral_relationships as rr')
             ->whereNull('rr.deleted_at')
-            ->whereNotExists(function (Builder $query): void {
+            ->whereNotExists(function (QueryBuilder $query): void {
                 $query->selectRaw('1')
                     ->from('referral_relationships as rr_parent')
                     ->whereColumn('rr_parent.child_user_id', 'rr.parent_user_id')
@@ -773,5 +775,28 @@ class ReferralService
         return collect($rows)
             ->mapWithKeys(fn($row) => [(int) $row->root_user_id => (int) $row->total_count])
             ->all();
+    }
+
+    public function portalPublicBaseUrl(): string
+    {
+        $configured = trim((string) config('feeder.reseller_registration.portal_public_url', ''));
+
+        if ($configured === '') {
+            $configured = 'https://reseller.feederglobal.tech';
+        }
+
+        return rtrim($configured, '/');
+    }
+
+    public function registrationUrl(?string $code): ?string
+    {
+        $normalized = trim((string) $code);
+        $base = $this->portalPublicBaseUrl();
+
+        if ($normalized === '' || $base === '') {
+            return null;
+        }
+
+        return $base.'/auth/register?'.http_build_query(['ref' => $normalized]);
     }
 }

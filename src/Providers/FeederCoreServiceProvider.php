@@ -3,6 +3,9 @@
 namespace Feeder\Core\Providers;
 
 use Illuminate\Support\ServiceProvider;
+use Feeder\Core\Console\Commands\CreateIntegrationClientCommand;
+use Feeder\Core\Console\Commands\DispatchIntegrationWebhooksCommand;
+use Feeder\Core\Console\Commands\PurgeIntegrationNoncesCommand;
 use Feeder\Core\Console\Commands\AuditFardarLocationsCommand;
 use Feeder\Core\Console\Commands\AuditLegacyOrderLifecycleCommand;
 use Feeder\Core\Console\Commands\CleanupFardarLocationsCommand;
@@ -142,6 +145,7 @@ class FeederCoreServiceProvider extends ServiceProvider
         $this->app->singleton(SmsGatewayInterface::class, IpromoSmsGateway::class);
         $this->app->singleton(IpromoSmsGateway::class);
         $this->app->singleton(RegistrationOtpChallengeService::class);
+        $this->app->singleton(\Feeder\Core\Services\Auth\PasswordResetOtpService::class);
 
         $this->app->singleton(CountryRegistrationRuleService::class);
         $this->app->singleton(SriLankaBankBranchCatalog::class);
@@ -270,6 +274,9 @@ class FeederCoreServiceProvider extends ServiceProvider
                 ProcessDailyFinancialNotificationSummariesCommand::class,
                 ProcessMeetingRemindersCommand::class,
                 ProcessMonthlyOrderTargetEvaluationCommand::class,
+                CreateIntegrationClientCommand::class,
+                DispatchIntegrationWebhooksCommand::class,
+                PurgeIntegrationNoncesCommand::class,
             ]);
         }
 

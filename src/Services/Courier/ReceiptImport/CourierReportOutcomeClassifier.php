@@ -6,16 +6,27 @@ namespace Feeder\Core\Services\Courier\ReceiptImport;
  * Normalizes a courier report status cell.
  *
  * Delivered is only the exact token DELIVERED after case and whitespace
- * normalization. Any other non-empty status is a return outcome. An empty
- * status is ambiguous and is not treated as either outcome.
- *
- * This does not inspect amounts, waybills, or neighboring columns.
+ * normalization. Returned is only a known return token. Any other non-empty
+ * status is ambiguous and is not treated as delivered or returned.
  */
 class CourierReportOutcomeClassifier
 {
     public const DELIVERED = 'DELIVERED';
 
     public const RETURNED = 'RETURNED';
+
+    /**
+     * Known courier-file return tokens. Unknown text must not become RETURNED.
+     *
+     * @var list<string>
+     */
+    public const RETURN_STATUSES = [
+        'RETURNED',
+        'RETURN',
+        'RETURNED TO MERCHANT',
+        'RETURN TO MERCHANT',
+        'RTS',
+    ];
 
     /**
      * @return array{
@@ -48,11 +59,20 @@ class CourierReportOutcomeClassifier
             ];
         }
 
+        if (in_array($normalized, self::RETURN_STATUSES, true)) {
+            return [
+                'outcome' => self::RETURNED,
+                'normalized_status' => $normalized,
+                'ambiguous' => false,
+                'reason' => null,
+            ];
+        }
+
         return [
-            'outcome' => self::RETURNED,
+            'outcome' => null,
             'normalized_status' => $normalized,
-            'ambiguous' => false,
-            'reason' => null,
+            'ambiguous' => true,
+            'reason' => 'Courier status is not a known delivered or returned token. The row was not treated as delivered or returned.',
         ];
     }
 }
