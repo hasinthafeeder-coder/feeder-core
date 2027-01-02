@@ -6,6 +6,9 @@ use Illuminate\Support\ServiceProvider;
 use Feeder\Core\Console\Commands\CreateIntegrationClientCommand;
 use Feeder\Core\Console\Commands\DispatchIntegrationWebhooksCommand;
 use Feeder\Core\Console\Commands\PurgeIntegrationNoncesCommand;
+use Feeder\Core\Console\Commands\ResellerRankActivatePendingCommand;
+use Feeder\Core\Console\Commands\ResellerRankDryRunCommand;
+use Feeder\Core\Console\Commands\ResellerRankEvaluatePendingCommand;
 use Feeder\Core\Console\Commands\AuditFardarLocationsCommand;
 use Feeder\Core\Console\Commands\AuditLegacyOrderLifecycleCommand;
 use Feeder\Core\Console\Commands\CleanupFardarLocationsCommand;
@@ -252,6 +255,13 @@ class FeederCoreServiceProvider extends ServiceProvider
         $this->app->singleton(ResellerSettlementLockService::class);
         $this->app->singleton(ResellerSettlementPaymentService::class);
         $this->app->singleton(ResellerSettlementDailyBatchProcessor::class);
+        $this->app->singleton(\Feeder\Core\Services\ResellerRank\ResellerRankDeliveredOrderCounter::class);
+        $this->app->singleton(\Feeder\Core\Services\ResellerRank\ResellerRankNetCashCalculator::class);
+        $this->app->singleton(\Feeder\Core\Services\ResellerRank\ResellerRankQualificationMetricsService::class);
+        $this->app->singleton(\Feeder\Core\Services\ResellerRank\ResellerRankAccessService::class);
+        $this->app->singleton(\Feeder\Core\Services\ResellerRank\ResellerRankDashboardPayloadService::class);
+        $this->app->singleton(\Feeder\Core\Services\ResellerRank\ResellerRankLifecycleService::class);
+        $this->app->singleton(\Feeder\Core\Services\ResellerRank\ResellerRankDryRunService::class);
     }
 
     public function boot(): void
@@ -277,6 +287,9 @@ class FeederCoreServiceProvider extends ServiceProvider
                 CreateIntegrationClientCommand::class,
                 DispatchIntegrationWebhooksCommand::class,
                 PurgeIntegrationNoncesCommand::class,
+                ResellerRankDryRunCommand::class,
+                ResellerRankEvaluatePendingCommand::class,
+                ResellerRankActivatePendingCommand::class,
             ]);
         }
 
